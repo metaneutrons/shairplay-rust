@@ -27,6 +27,7 @@ jobs:
       - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
       - name: Install ALSA development headers
         run: sudo apt-get update && sudo apt-get install -y libasound2-dev
+      - run: python3 -I scripts/test-contribution-license.py
       - run: cargo fmt --all -- --check
       - name: Test release registry verification
         run: bash scripts/release/tests/verify-registry.sh
