@@ -331,5 +331,47 @@ def run(repo, number):
         raise
 
 
+def linked_pull_requests(repo, source_number, event):
+    """Find open PRs whose evidence may have changed on another PR."""
+    if event.get("action") not in {"edited", "deleted"}:
+        return []
+    comment = event["comment"]
+    old_body = event.get("changes", {}).get("body", {}).get("from", comment["body"])
+    if not old_body.replace("\r\n", "\n").strip().startswith(
+        DECLARATION + "\n\n" + HISTORICAL_GRANT + "\n\n"
+    ):
+        return []
+
+    url = f"https://github.com/{repo}/pull/{source_number}#issuecomment-{comment['id']}"
+    expected = DECLARATION + "\n\n" + PREVIOUS_GRANT + url
+    affected = []
+    pulls = pages(f"repos/{repo}/pulls?state=open&base=main&per_page=100")
+    for pull in pulls:
+        number = pull["number"]
+        if number == source_number:
+            continue
+        comments = pages(f"repos/{repo}/issues/{number}/comments?per_page=100")
+        if any(comment_body(item) == expected for item in comments):
+            affected.append(number)
+    return affected
+
+
+def run_event(repo, number):
+    event_path = os.environ.get("GITHUB_EVENT_PATH")
+    affected = []
+    if os.environ.get("GITHUB_EVENT_NAME") == "issue_comment" and event_path:
+        with open(event_path, encoding="utf-8") as file:
+            affected = linked_pull_requests(repo, number, json.load(file))
+
+    result = 0
+    for target in [*affected, number]:
+        try:
+            result |= run(repo, target)
+        except Exception as error:
+            print(f"Could not verify CLA status for pull request {target}: {error}", file=sys.stderr)
+            result = 1
+    return result
+
+
 if __name__ == "__main__":
-    raise SystemExit(run(sys.argv[1], int(sys.argv[2])))
+    raise SystemExit(run_event(sys.argv[1], int(sys.argv[2])))

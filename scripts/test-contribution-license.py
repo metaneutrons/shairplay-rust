@@ -288,5 +288,29 @@ class ContributionLicenceTests(unittest.TestCase):
         self.assertIn("cursor=page-two", api.call_args.args)
 
 
+    def test_edit_or_deletion_of_original_grant_rechecks_only_linking_prs(self):
+        repo = "owner/repo"
+        original = CHECKER["historical_declaration"](repo, ["a" * 40])
+        proof = DECLARATION + "\n\nPrevious historical grant: https://github.com/owner/repo/pull/7#issuecomment-42"
+        lookup = CHECKER["linked_pull_requests"]
+        responses = {
+            "repos/owner/repo/pulls?state=open&base=main&per_page=100": [
+                {"number": 7}, {"number": 8}, {"number": 9}, {"number": 10},
+            ],
+            "repos/owner/repo/issues/8/comments?per_page=100": [dict(acceptance("alice"), body=proof)],
+            "repos/owner/repo/issues/9/comments?per_page=100": [acceptance("alice")],
+            "repos/owner/repo/issues/10/comments?per_page=100": [dict(acceptance("alice", edited=True), body=proof)],
+        }
+        edited = {
+            "action": "edited", "comment": {"id": 42, "body": "removed"},
+            "changes": {"body": {"from": original}},
+        }
+        deleted = {"action": "deleted", "comment": {"id": 42, "body": original}}
+        with patch.dict(lookup.__globals__, {"pages": responses.__getitem__}):
+            self.assertEqual(lookup(repo, 7, edited), [8])
+            self.assertEqual(lookup(repo, 7, deleted), [8])
+            self.assertEqual(lookup(repo, 7, dict(edited, action="created")), [])
+
+
 if __name__ == "__main__":
     unittest.main()
