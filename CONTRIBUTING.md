@@ -111,9 +111,15 @@ under [LGPL-3.0-or-later](LICENSE).
 
 The `contribution-licence/v1` head status is required for merges to
 `main`. Checks use the policy from `main` and run on PR updates, comment
-creation, edits and deletions. The project owner and approved project bots
-are exempt for their own work on same-repository PRs. External contributors
-on those PRs still need their own declarations and sign-offs.
+creation, edits and deletions. The project owner (`metaneutrons`) is exempt
+from the declaration and sign-off requirements for their own work, including
+commits and co-authorship on PRs from external forks. Approved project bots
+remain exempt for their own work on same-repository PRs opened by the owner
+or an approved project bot. External PR authors must still declare acceptance,
+and every external commit author and co-author must provide their own acceptance
+and matching sign-off, even after the owner adds commits or rebases the PR.
+Preserve third-party authorship and sign-offs when amending, rebasing or
+squashing their contributions; retain co-author attribution when combining work.
 
 The historical list covers GitHub-linked authors and co-authors in the Git
 history reachable from [the historical baseline](https://github.com/metaneutrons/shairplay-rust/commit/ae442f087c34953db68ac63ce36af528d48f0851).

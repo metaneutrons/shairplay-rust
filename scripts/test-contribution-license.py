@@ -158,18 +158,65 @@ class ContributionLicenceTests(unittest.TestCase):
         )
         self.assertTrue(any("complete commit list" in problem for problem in problems))
 
-    def test_project_bot_is_explicitly_exempt_but_humans_are_not(self) -> None:
-        maintainer_commit = commit(
-            OWNER, trailers="Signed-off-by: maintainer <metaneutrons@example.org>"
-        )
-        self.assertTrue(
-            check(pr(OWNER, [maintainer_commit]), [maintainer_commit], [])
-        )
+    def test_project_owner_is_exempt_on_internal_and_fork_prs(self) -> None:
+        c = commit(OWNER)
+        for internal in (False, True):
+            with self.subTest(internal=internal):
+                self.assertEqual(check(pr(OWNER, [c], internal=internal), [c], []), [])
 
-        self.assertEqual(
-            check(pr(OWNER, [maintainer_commit], internal=True), [maintainer_commit], []),
-            [],
-        )
+    def test_owner_followup_does_not_exempt_external_author(self) -> None:
+        external = commit("alice", sha="external")
+        owner = commit(OWNER, sha="owner")
+        commits = [external, owner]
+        pull = pr("alice", commits)
+        problems = check(pull, commits, [acceptance(OWNER)])
+        self.assertTrue(any("pull request author" in problem for problem in problems))
+        self.assertTrue(any("external needs an unedited CLA" in problem for problem in problems))
+        self.assertTrue(any("external needs a matching author Signed-off-by" in problem for problem in problems))
+        self.assertFalse(any(problem.startswith("Commit owner") for problem in problems))
+
+        external["commit"]["message"] += "Signed-off-by: maintainer <metaneutrons@example.org>"
+        problems = check(pull, commits, [acceptance("alice")])
+        self.assertTrue(any("external needs a matching author Signed-off-by" in problem for problem in problems))
+        external["commit"]["message"] += "\nSigned-off-by: Alice <alice@example.org>"
+        self.assertEqual(check(pull, commits, [acceptance("alice")]), [])
+        self.assertEqual(CHECKER["required_accounts"](pull, commits, lambda _: {}), {"alice"})
+
+    def test_external_opener_still_needs_acceptance_with_only_owner_commits(self) -> None:
+        c = commit(OWNER)
+        pull = pr("alice", [c])
+        self.assertTrue(check(pull, [c], [acceptance(OWNER)]))
+        self.assertEqual(check(pull, [c], [acceptance("alice")]), [])
+
+    def test_owner_opened_pr_still_checks_external_commit(self) -> None:
+        c = commit("alice")
+        pull = pr(OWNER, [c], internal=True)
+        self.assertTrue(check(pull, [c], [acceptance(OWNER)]))
+        c["commit"]["message"] += "Signed-off-by: Alice <alice@example.org>"
+        self.assertEqual(check(pull, [c], [acceptance("alice")]), [])
+
+    def test_owner_commit_still_checks_external_coauthor(self) -> None:
+        c = commit(OWNER, trailers="Co-authored-by: Alice <alice@example.org>")
+        pull = pr(OWNER, [c])
+        resolved = {"alice@example.org": "alice"}
+        problems = check(pull, [c], [acceptance(OWNER)], resolved)
+        self.assertTrue(any("co-author Signed-off-by" in problem for problem in problems))
+        self.assertTrue(any("GitHub co-author" in problem for problem in problems))
+        c["commit"]["message"] += "\nSigned-off-by: Alice <alice@example.org>"
+        self.assertEqual(check(pull, [c], [acceptance("alice")], resolved), [])
+        self.assertEqual(CHECKER["required_accounts"](pull, [c], lambda _: resolved), {"alice"})
+
+    def test_owner_coauthor_is_exempt_but_external_author_is_not(self) -> None:
+        c = commit("alice", trailers="Co-authored-by: Maintainer <metaneutrons@example.org>")
+        pull = pr("alice", [c])
+        resolved = {"metaneutrons@example.org": OWNER}
+        self.assertTrue(check(pull, [c], [acceptance(OWNER)], resolved))
+        c["commit"]["message"] += "\nSigned-off-by: Alice <alice@example.org>"
+        self.assertEqual(check(pull, [c], [acceptance("alice")], resolved), [])
+        self.assertEqual(CHECKER["required_accounts"](pull, [c], lambda _: resolved), {"alice"})
+
+    def test_project_bot_is_explicitly_exempt_but_unknown_bots_are_not(self) -> None:
+        maintainer_commit = commit(OWNER)
         bot_commit = commit("dependabot[bot]")
         bot_pr = pr("dependabot[bot]", [bot_commit], internal=True)
         self.assertEqual(check(bot_pr, [bot_commit], []), [])

@@ -153,10 +153,17 @@ Commit-Autor und Co-Autor muss zusätzlich einen passenden Signed-off-by-Trailer
 hinzufügen. Dieser dokumentiert neben dem authentifizierten Annahmekommentar
 die Herkunft des Beitrags.
 
-Der Projekteigentümer und zugelassene Projektbots sind für eigene Beiträge in
-Pull Requests aus demselben Repository von diesen Schritten befreit. Alle
-übrigen Contributors müssen die Annahmeschritte durchführen. Die Zusicherungen
-in Abschnitt 6 gelten weiter.
+Der Projekteigentümer (`metaneutrons`) ist für eigene Beiträge von den
+Annahme- und Sign-off-Anforderungen befreit, auch in Pull Requests aus externen
+Forks. Zugelassene Projektbots sind für eigene Beiträge weiterhin in Pull
+Requests aus demselben Repository befreit, die vom Projekteigentümer oder einem
+zugelassenen Projektbot eröffnet wurden. Die Ausnahme gilt personenbezogen:
+Externe Pull-Request-Autoren, Commit-Autoren und Co-Autoren müssen die für sie
+geltenden Erklärungen und Sign-offs auch dann abgeben, wenn der Projekteigentümer
+später Commits hinzufügt oder einen Rebase durchführt. Bei Änderungen der
+Commit-Historie sind die Urheberschaft und die Sign-offs Dritter zu erhalten.
+Eigene Beiträge des Projekteigentümers können keine Rechte im Namen anderer
+Contributors einräumen. Die Zusicherungen in Abschnitt 6 gelten weiter.
 
 ## 10. Anwendbares Recht
 

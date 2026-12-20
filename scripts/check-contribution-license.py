@@ -159,7 +159,10 @@ def required_accounts(pr, commits, resolve_coauthors):
         coauthors = {email for key, email in entries if key == "co-authored-by"}
         if coauthors:
             resolved = resolve_coauthors(commit["sha"])
-            accounts.update(resolved.get(email, "") for email in coauthors)
+            accounts.update(
+                resolved.get(email, "") for email in coauthors
+                if resolved.get(email) != OWNER
+            )
     return accounts - {""}
 
 
@@ -189,14 +192,16 @@ def login(user):
 
 
 def exempt(user, pr):
+    account = login(user)
+    if account == OWNER:
+        return True
     if (pr["head"].get("repo") or {}).get("id") != pr["base"]["repo"]["id"]:
         return False
 
-    account = login(user)
     opener = login(pr["user"])
     if opener != OWNER and opener not in PROJECT_BOTS:
         return False
-    return account == OWNER or ((user or {}).get("type") == "Bot" and account in PROJECT_BOTS)
+    return (user or {}).get("type") == "Bot" and account in PROJECT_BOTS
 
 
 def acceptance_logins(comments):
@@ -255,6 +260,8 @@ def check_commit(commit, pr, accepted, resolve_coauthors):
     if coauthors:
         accounts = resolve_coauthors(sha)
         for email in sorted(coauthors):
+            if accounts.get(email) == OWNER:
+                continue
             if email not in signed:
                 yield f"Commit {sha[:8]} needs a matching co-author Signed-off-by trailer."
             if accounts.get(email) not in accepted:
